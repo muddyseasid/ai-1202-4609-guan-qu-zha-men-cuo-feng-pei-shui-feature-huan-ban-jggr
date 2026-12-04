@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from hydrogate.pipeline import (
     SluiceGatePipelineConflictError,
+    SluiceGatePipelineQueryOutageError,
     SluiceGatePipelineStaleReceiptError,
     SluicePlanPipeline,
 )
@@ -31,6 +32,12 @@ HYD_ROUTES: Tuple[Dict[str, str], ...] = (
     {"method": "POST", "path": "/api/v1/telemetry", "summary": "写入双时点遥测或实验指标读数"},
     {"method": "POST", "path": "/api/v1/breaker/trip", "summary": "手工触发保护熔断"},
     {"method": "POST", "path": "/api/v1/breaker/reset", "summary": "重置保护熔断开关"},
+    {"method": "POST", "path": "/api/v1/meters/alarm", "summary": "流量计报警并立即隔离该闸口读数"},
+    {"method": "POST", "path": "/api/v1/meters/reset", "summary": "流量计复位进入冷却，等待复位后新采样"},
+    {"method": "GET", "path": "/api/v1/meters", "summary": "查看全部流量计隔离生命周期状态"},
+    {"method": "POST", "path": "/api/v1/query-outage/begin", "summary": "置查询服务中断标志，拒绝新查询"},
+    {"method": "POST", "path": "/api/v1/query-outage/recover", "summary": "恢复查询服务，沿用隔离期冻结的降级排序"},
+    {"method": "GET", "path": "/api/v1/degraded-snapshots", "summary": "查看隔离期冻结的降级排序快照"},
     {"method": "GET", "path": "/api/v1/receipts/<receipt_id>", "summary": "核验历史回执是否仍与在线世代一致"},
     {"method": "POST", "path": "/api/v1/receipts/<receipt_id>/feedback", "summary": "提交绑定回执的业务反馈（陈旧回执返回 409）"},
 )
@@ -142,6 +149,10 @@ class SluiceGateRequestHandler(BaseHTTPRequestHandler):
                 limit = max(1, min(20, int(qs.get("limit", ["5"])[0])))
             except ValueError:
                 limit = 5
+            try:
+                demand = float(qs.get("shift_demand_m3h", ["0"])[0])
+            except ValueError:
+                demand = 0.0
             result = self._pipe.execute_hyd_query(
                 query_text=q_text,
                 at=at,
@@ -150,8 +161,21 @@ class SluiceGateRequestHandler(BaseHTTPRequestHandler):
                 user_id=user_id,
                 subject_id=subject_id,
                 layer=layer,
+                shift_demand_m3h=demand,
             )
             self._send_hyd_json(HTTPStatus.OK, result)
+            return
+
+        if route == "/api/v1/meters":
+            self._send_hyd_json(HTTPStatus.OK, {"meters": self._pipe.list_hyd_meter_states()})
+            return
+
+        if route == "/api/v1/degraded-snapshots":
+            branch = qs.get("canal_branch", [""])[0]
+            self._send_hyd_json(
+                HTTPStatus.OK,
+                {"snapshots": self._pipe.list_hyd_degraded_snapshots(branch)},
+            )
             return
 
         if route.startswith("/api/v1/receipts/"):
@@ -192,6 +216,8 @@ class SluiceGateRequestHandler(BaseHTTPRequestHandler):
                     subject_id=str(body.get("subject_id", "")),
                     layer=str(body.get("layer", "")),
                     history=hist_list,
+                    shift_demand_m3h=float(body.get("shift_demand_m3h", 0.0)),
+                    canal_branch=str(body.get("canal_branch", body.get("zone", ""))),
                 )
                 self._send_hyd_json(HTTPStatus.OK, res)
                 return
@@ -256,6 +282,37 @@ class SluiceGateRequestHandler(BaseHTTPRequestHandler):
                 self._send_hyd_json(HTTPStatus.OK, res)
                 return
 
+            if route == "/api/v1/meters/alarm":
+                res = self._pipe.raise_hyd_meter_alarm(
+                    sluice_id=str(body.get("sluice_id", body.get("item_id", ""))),
+                    at=at,
+                    reason=str(body.get("reason", "HYD_FLOW_METER_ALARM")),
+                    min_samples=int(body.get("min_required_samples", 1)),
+                )
+                self._send_hyd_json(HTTPStatus.OK, res)
+                return
+
+            if route == "/api/v1/meters/reset":
+                res = self._pipe.reset_hyd_meter(
+                    sluice_id=str(body.get("sluice_id", body.get("item_id", ""))),
+                    at=at,
+                )
+                self._send_hyd_json(HTTPStatus.OK, res)
+                return
+
+            if route == "/api/v1/query-outage/begin":
+                res = self._pipe.begin_hyd_query_outage(
+                    at=at,
+                    reason=str(body.get("reason", "HYD_QUERY_SERVICE_OUTAGE")),
+                )
+                self._send_hyd_json(HTTPStatus.OK, res)
+                return
+
+            if route == "/api/v1/query-outage/recover":
+                res = self._pipe.recover_hyd_query_outage(at=at)
+                self._send_hyd_json(HTTPStatus.OK, res)
+                return
+
             if route.startswith("/api/v1/receipts/") and route.endswith("/feedback"):
                 rid = urllib.parse.unquote(route[len("/api/v1/receipts/"):-len("/feedback")])
                 res = self._pipe.submit_hyd_feedback(
@@ -272,6 +329,16 @@ class SluiceGateRequestHandler(BaseHTTPRequestHandler):
             )
         except SluiceGatePipelineConflictError as exc:
             self._send_hyd_json(HTTPStatus.CONFLICT, {"error": str(exc), "conflict": True})
+        except SluiceGatePipelineQueryOutageError as exc:
+            self._send_hyd_json(
+                HTTPStatus.SERVICE_UNAVAILABLE,
+                {
+                    "error": str(exc),
+                    "outage": True,
+                    "reason": exc.hyd_reason,
+                    "started_at": exc.hyd_started_at,
+                },
+            )
         except SluiceGatePipelineStaleReceiptError as exc:
             self._send_hyd_json(
                 HTTPStatus.CONFLICT,

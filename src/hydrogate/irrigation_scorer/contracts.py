@@ -1,6 +1,12 @@
 from dataclasses import dataclass, field
 from typing import Any, Dict, Tuple
 
+from hydrogate.meter_quarantine.contracts import (
+    HYD_RANK_MEASURED,
+    HydPlanFeasibility,
+    HydQuarantineDecision,
+)
+
 
 @dataclass(frozen=True)
 class SluiceGateRankedEntry:
@@ -58,6 +64,11 @@ class SluiceGateRankingPlan:
     hyd_tripped: bool = False
     hyd_trip_msg: str = ""
     hyd_answer: str = ""
+    hyd_ranking_mode: str = HYD_RANK_MEASURED
+    hyd_feasibility: HydPlanFeasibility | None = None
+    hyd_quarantine_decisions: Tuple[HydQuarantineDecision, ...] = field(default_factory=tuple)
+    hyd_shift_demand_m3h: float = 0.0
+    hyd_degraded_snapshot_id: str = ""
 
     def serialize_hyd_plan(self) -> Dict[str, Any]:
         return {
@@ -68,4 +79,9 @@ class SluiceGateRankingPlan:
             "breaker_tripped": self.hyd_tripped,
             "breaker_reason": self.hyd_trip_msg,
             "grounded_answer": self.hyd_answer,
+            "ranking_mode": self.hyd_ranking_mode,
+            "shift_demand_m3h": round(self.hyd_shift_demand_m3h, 6),
+            "feasibility": self.hyd_feasibility.serialize_hyd_feasibility() if self.hyd_feasibility else None,
+            "quarantine_decisions": [d.serialize_hyd_decision() for d in self.hyd_quarantine_decisions],
+            "degraded_snapshot_id": self.hyd_degraded_snapshot_id,
         }

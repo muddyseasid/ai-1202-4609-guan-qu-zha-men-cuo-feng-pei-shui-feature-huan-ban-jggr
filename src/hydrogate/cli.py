@@ -14,6 +14,7 @@ from hydrogate.db_store import IrrigationLedger, resolve_hyd_db_path
 from hydrogate.http_app import create_hyd_http_server
 from hydrogate.pipeline import (
     SluiceGatePipelineConflictError,
+    SluiceGatePipelineQueryOutageError,
     SluiceGatePipelineStaleReceiptError,
     SluicePlanPipeline,
 )
@@ -66,6 +67,29 @@ def build_hyd_parser() -> argparse.ArgumentParser:
     p_query.add_argument("--layer", default="", help="互斥实验层名")
     p_query.add_argument("--history", action="append", default=[], help="多轮会话历史上下文（可多次传入）")
     p_query.add_argument("--export-receipt", default=None, help="原子导出回执 JSON 文件路径")
+    p_query.add_argument("--shift-demand", type=float, default=0.0, help="当班需水量（m3/h），用于标称/实测容量可行性校验")
+
+    p_malm = sub.add_parser("meter-alarm", help="流量计报警并立即隔离该闸口，隔离读数拒收")
+    p_malm.add_argument("--sluice-id", required=True, help="报警闸口编号")
+    p_malm.add_argument("--reason", default="HYD_FLOW_METER_ALARM", help="报警原因码")
+    p_malm.add_argument("--at", default="2026-12-02T10:00:00Z", help="报警时间戳")
+    p_malm.add_argument("--min-samples", type=int, default=1, help="复位后恢复实测排序所需新采样数")
+
+    p_mrst = sub.add_parser("meter-reset", help="流量计复位进入冷却，报警前迟到数据拒收，等待新采样")
+    p_mrst.add_argument("--sluice-id", required=True, help="复位闸口编号")
+    p_mrst.add_argument("--at", default="2026-12-02T10:30:00Z", help="复位时间戳")
+
+    sub.add_parser("meter-status", help="查看全部流量计隔离生命周期状态")
+
+    p_ob = sub.add_parser("outage-begin", help="置查询服务中断标志，中断期间拒绝新查询")
+    p_ob.add_argument("--reason", default="HYD_QUERY_SERVICE_OUTAGE", help="中断原因码")
+    p_ob.add_argument("--at", default="2026-12-02T10:40:00Z", help="中断时间戳")
+
+    p_or = sub.add_parser("outage-recover", help="恢复查询服务，沿用隔离期冻结的降级排序签发凭据")
+    p_or.add_argument("--at", default="2026-12-02T11:00:00Z", help="恢复时间戳")
+
+    p_snap = sub.add_parser("degraded-snapshots", help="查看隔离期冻结的降级排序快照")
+    p_snap.add_argument("--canal-branch", default="", help="按支渠过滤")
 
     p_dirty = sub.add_parser("demo-dirty", help="演练脏查询退化、零结果轨迹与坏行隔离暂存")
     p_dirty.add_argument("--bundle", default=None, help="脏数据演练包 JSON 路径")
@@ -153,8 +177,34 @@ def run_hyd_cli(argv: Optional[Sequence[str]] = None) -> int:
                 layer=ns.layer,
                 history=ns.history or None,
                 export_receipt_path=export_path,
+                shift_demand_m3h=ns.shift_demand,
+                canal_branch=ns.zone,
             )
             _print_hyd_json(out)
+            return 0
+
+        if ns.command == "meter-alarm":
+            _print_hyd_json(pipe.raise_hyd_meter_alarm(ns.sluice_id, ns.at, ns.reason, ns.min_samples))
+            return 0
+
+        if ns.command == "meter-reset":
+            _print_hyd_json(pipe.reset_hyd_meter(ns.sluice_id, ns.at))
+            return 0
+
+        if ns.command == "meter-status":
+            _print_hyd_json({"meters": pipe.list_hyd_meter_states()})
+            return 0
+
+        if ns.command == "outage-begin":
+            _print_hyd_json(pipe.begin_hyd_query_outage(ns.at, ns.reason))
+            return 0
+
+        if ns.command == "outage-recover":
+            _print_hyd_json(pipe.recover_hyd_query_outage(ns.at))
+            return 0
+
+        if ns.command == "degraded-snapshots":
+            _print_hyd_json({"snapshots": pipe.list_hyd_degraded_snapshots(ns.canal_branch)})
             return 0
 
         if ns.command == "demo-dirty":
@@ -217,7 +267,7 @@ def run_hyd_cli(argv: Optional[Sequence[str]] = None) -> int:
             return 0
 
         return 2
-    except (SluiceGatePipelineConflictError, SluiceGatePipelineStaleReceiptError, ValueError) as exc:
+    except (SluiceGatePipelineConflictError, SluiceGatePipelineStaleReceiptError, SluiceGatePipelineQueryOutageError, ValueError) as exc:
         _print_hyd_json({"error": str(exc)})
         return 2
     finally:

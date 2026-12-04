@@ -63,6 +63,12 @@
       "package": "dispatch_voucher",
       "title": "配水凭据与特征版本锁",
       "entry": "receipt/feedback"
+    },
+    {
+      "id": "M8",
+      "package": "meter_quarantine",
+      "title": "流量计报警隔离与降级排序",
+      "entry": "meters/outage/snapshots"
     }
   ]
 }

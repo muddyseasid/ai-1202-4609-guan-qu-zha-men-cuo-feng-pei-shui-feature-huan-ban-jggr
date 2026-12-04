@@ -115,8 +115,37 @@ def _build_hyd_schema_statements() -> Tuple[str, ...]:
             hyd_updated_at TEXT NOT NULL
         )
         """,
+        """
+        CREATE TABLE IF NOT EXISTS hyd_meter_quarantine (
+            sluice_id TEXT PRIMARY KEY,
+            hyd_meter_state TEXT NOT NULL,
+            hyd_alarm_at TEXT NOT NULL,
+            hyd_reset_at TEXT NOT NULL,
+            hyd_reason TEXT NOT NULL,
+            hyd_post_reset_samples INTEGER NOT NULL,
+            hyd_min_samples INTEGER NOT NULL,
+            hyd_updated_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS hyd_outage_state (
+            hyd_state_key TEXT PRIMARY KEY,
+            hyd_state_json TEXT NOT NULL,
+            hyd_updated_at TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS hyd_degraded_snapshots (
+            hyd_snapshot_id TEXT PRIMARY KEY,
+            canal_branch TEXT NOT NULL,
+            hyd_created_at TEXT NOT NULL,
+            hyd_snapshot_json TEXT NOT NULL
+        )
+        """,
         "CREATE INDEX IF NOT EXISTS idx_hyd_tel_item ON hyd_telemetry_feed (sluice_id, hyd_sampled_at)",
         "CREATE INDEX IF NOT EXISTS idx_hyd_rest_item ON hyd_restriction_rules (sluice_id, hyd_is_blocked)",
+        "CREATE INDEX IF NOT EXISTS idx_hyd_meter_state ON hyd_meter_quarantine (hyd_meter_state)",
+        "CREATE INDEX IF NOT EXISTS idx_hyd_deg_snap ON hyd_degraded_snapshots (canal_branch, hyd_created_at)",
     )
 
 
@@ -161,6 +190,8 @@ class IrrigationLedger:
             "restrictions": "hyd_restriction_rules",
             "telemetry_points": "hyd_telemetry_feed",
             "receipts": "hyd_issued_receipts",
+            "meter_quarantine": "hyd_meter_quarantine",
+            "degraded_snapshots": "hyd_degraded_snapshots",
         }
         counts: Dict[str, int] = {}
         for label, tbl_name in table_map.items():

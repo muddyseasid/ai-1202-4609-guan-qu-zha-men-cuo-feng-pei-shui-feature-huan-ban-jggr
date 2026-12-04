@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Any, Dict
+from typing import Any, Dict, Tuple
 
 
 @dataclass(frozen=True)
@@ -78,8 +78,10 @@ class SluiceGateGuardrailSummary:
 class SluiceGateSignalBundle:
     hyd_tel_gen: int
     hyd_active_schema: str
-    hyd_signals: Dict[str, SluiceGateResolvedSignal] = field(default_factory=dict)
-    hyd_guardrail: SluiceGateGuardrailSummary = field(default_factory=SluiceGateGuardrailSummary)
+    hyd_signals: Dict[str, "SluiceGateResolvedSignal"] = field(default_factory=dict)
+    hyd_guardrail: "SluiceGateGuardrailSummary" = field(default_factory=SluiceGateGuardrailSummary)
+    hyd_quarantined_ids: Tuple[str, ...] = field(default_factory=tuple)
+    hyd_meter_states: Tuple[Dict[str, Any], ...] = field(default_factory=tuple)
 
     def serialize_hyd_bundle(self) -> Dict[str, Any]:
         return {
@@ -87,4 +89,6 @@ class SluiceGateSignalBundle:
             "active_schema": self.hyd_active_schema,
             "signals": {k: v.serialize_hyd_signal() for k, v in sorted(self.hyd_signals.items())},
             "guardrail": self.hyd_guardrail.serialize_hyd_guardrail(),
+            "quarantined_ids": list(self.hyd_quarantined_ids),
+            "meter_states": [dict(m) for m in self.hyd_meter_states],
         }

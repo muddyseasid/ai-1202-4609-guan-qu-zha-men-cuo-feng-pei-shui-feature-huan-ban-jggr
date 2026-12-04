@@ -58,6 +58,9 @@ def load_hyd_baseline_seed(
                 "hyd_telemetry_feed",
                 "hyd_issued_receipts",
                 "hyd_runtime_state",
+                "hyd_meter_quarantine",
+                "hyd_outage_state",
+                "hyd_degraded_snapshots",
             ):
                 conn.execute(f"DELETE FROM {tbl}")
             for slot in ("lexicon", "catalog", "restriction", "telemetry"):

@@ -1,5 +1,5 @@
 import sqlite3
-from typing import Any, Dict, List, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 from hydrogate.sluice_catalog.contracts import SluiceGateCatalogItem
 from hydrogate.flow_feature_bridge.contracts import SluiceGateSignalBundle, SluiceGateTelemetryPoint
@@ -8,11 +8,17 @@ from hydrogate.flow_feature_bridge.unit_adapter import (
     hyd_convert_to_canonical_unit,
     hyd_resolve_point_in_time_signals,
 )
+from hydrogate.meter_quarantine.service import SluiceGateMeterQuarantineService
 
 
 class SluiceGateTelemetryService:
-    def __init__(self, hyd_conn: sqlite3.Connection) -> None:
+    def __init__(
+        self,
+        hyd_conn: sqlite3.Connection,
+        hyd_quarantine: Optional[SluiceGateMeterQuarantineService] = None,
+    ) -> None:
         self._hyd_conn = hyd_conn
+        self._hyd_quarantine = hyd_quarantine or SluiceGateMeterQuarantineService(hyd_conn)
 
     def current_hyd_tel_gen(self) -> int:
         hyd_row = self._hyd_conn.execute(
@@ -61,6 +67,21 @@ class SluiceGateTelemetryService:
         hyd_fl = int(hyd_payload.get("failures", 0))
         if not hyd_tid:
             raise ValueError("HYD_MISSING_TELEMETRY_ID")
+
+        # M8 隔离闸门：报警隔离读数拒收；复位后仅放行严格晚于复位时刻的新采样，
+        # 报警前采下的迟到数据拒收，不能恢复实测排序。
+        hyd_gate = self._hyd_quarantine.gate_hyd_reading(hyd_tid, hyd_sa, hyd_ia, hyd_at)
+        if not hyd_gate.hyd_persisted:
+            return {
+                "sluice_id": hyd_tid,
+                "canonical_value": hyd_cv,
+                "canonical_unit": hyd_cu,
+                "schema_ver": hyd_sv,
+                "telemetry_generation": self.current_hyd_tel_gen(),
+                "quarantine": hyd_gate.serialize_hyd_ingest(),
+                "persisted": False,
+            }
+
         with self._hyd_conn:
             self._hyd_conn.execute(
                 "INSERT INTO hyd_telemetry_feed "
@@ -77,21 +98,31 @@ class SluiceGateTelemetryService:
                 "UPDATE hyd_edition_ledger SET hyd_generation = hyd_generation + 1, hyd_updated_at = ? WHERE hyd_domain_slot = ?",
                 (hyd_at, "telemetry"),
             )
+            hyd_meter = self._hyd_quarantine.register_hyd_accepted_sample(hyd_tid, hyd_at)
         return {
             "sluice_id": hyd_tid,
             "canonical_value": hyd_cv,
             "canonical_unit": hyd_cu,
             "schema_ver": hyd_sv,
             "telemetry_generation": self.current_hyd_tel_gen(),
+            "persisted": True,
+            "quarantine": hyd_gate.serialize_hyd_ingest(),
+            "meter_state": hyd_meter.serialize_hyd_meter() if hyd_meter is not None else None,
         }
 
     def resolve_hyd_bundle(self, gate_units: Sequence[SluiceGateCatalogItem], hyd_at: str) -> SluiceGateSignalBundle:
         hyd_readings = self.list_hyd_points()
-        hyd_res = hyd_resolve_point_in_time_signals(gate_units, hyd_readings, hyd_at)
-        hyd_grd = hyd_compute_srm_guardrail(hyd_readings, hyd_at)
+        # 防御性排除：隔离读数即便存在于流水表中，也绝不进入任何候选的特征标准化。
+        hyd_quarantined = self._hyd_quarantine.hyd_quarantined_id_set()
+        hyd_safe_readings = [r for r in hyd_readings if r.sluice_id not in hyd_quarantined]
+        hyd_safe_units = [g for g in gate_units if g.sluice_id not in hyd_quarantined]
+        hyd_res = hyd_resolve_point_in_time_signals(hyd_safe_units, hyd_safe_readings, hyd_at)
+        hyd_grd = hyd_compute_srm_guardrail(hyd_safe_readings, hyd_at)
         return SluiceGateSignalBundle(
             hyd_tel_gen=self.current_hyd_tel_gen(),
             hyd_active_schema=self.active_hyd_schema(),
             hyd_signals=hyd_res,
             hyd_guardrail=hyd_grd,
+            hyd_quarantined_ids=tuple(sorted(hyd_quarantined)),
+            hyd_meter_states=tuple(m.serialize_hyd_meter() for m in self._hyd_quarantine.list_hyd_meter_states()),
         )

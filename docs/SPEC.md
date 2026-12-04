@@ -22,6 +22,9 @@
 | `hyd_telemetry_feed` | 双时点（采样/到达）遥测与实验观测流水 | 索引 `(sluice_id, hyd_sampled_at)` |
 | `hyd_issued_receipts` | 已签发回执与四维世代摘要台账 | `PRIMARY KEY (hyd_receipt_id)` |
 | `hyd_runtime_state` | 授权凭据、Schema 版本与熔断开关状态 | `PRIMARY KEY (hyd_state_key)` |
+| `hyd_meter_quarantine` | 流量计报警隔离生命周期（normal/isolated/reset_pending、报警与复位时刻、复位后采样计数） | `PRIMARY KEY (sluice_id)` |
+| `hyd_outage_state` | 查询服务中断/恢复标志 | `PRIMARY KEY (hyd_state_key)` |
+| `hyd_degraded_snapshots` | 隔离/中断期间冻结的降级排序快照，恢复后沿用签发凭据 | `PRIMARY KEY (hyd_snapshot_id)` |
 
 ## 3. HTTP API 端点与状态码
 
@@ -36,6 +39,12 @@
 - `POST /api/v1/restrictions` / `POST /api/v1/grants` / `POST /api/v1/telemetry` → `200 OK`：分别推进 `restriction` / `telemetry` 世代。
 - `GET /api/v1/receipts/<receipt_id>` → `200 OK`（有效） / `409 Conflict`（世代已漂移） / `404 Not Found`。
 - `POST /api/v1/receipts/<receipt_id>/feedback` → `200 OK` / `409 Conflict`（陈旧回执拦截）。
+- `POST /api/v1/meters/alarm` → `200 OK`：流量计报警立即隔离，隔离读数后续接入被拒收。
+- `POST /api/v1/meters/reset` → `200 OK` / `400 Bad Request`：流量计复位进入冷却，等待复位后新采样。
+- `GET /api/v1/meters` → `200 OK`：返回全部流量计隔离生命周期状态与实测就绪标志。
+- `POST /api/v1/query-outage/begin` / `POST /api/v1/query-outage/recover` → `200 OK`：置位/解除查询中断；中断期 `GET|POST /api/v1/sluices` 返回 `503 Service Unavailable`。
+- `GET /api/v1/degraded-snapshots` → `200 OK`：查看隔离期冻结的降级排序快照（可按 `canal_branch` 过滤）。
+- `GET|POST /api/v1/sluices` 增加 `shift_demand_m3h`（当班需水，m3/h）与 `canal_branch` 参数；响应增加 `ranking_mode`（measured/degraded）、`feasibility`（容量、缺口、`capacity_basis`、`capacity_verified`）、`quarantine_decisions` 与 `degraded_snapshot` 字段。
 
 ## 4. CLI 子命令约定
 
@@ -44,3 +53,6 @@
 - `python3 -m hydrogate plan-sluices --query "..." [--at ...] [--zone ...]`：执行单次查询并输出结构化 JSON。
 - `python3 -m hydrogate demo-dirty`：一键演示脏查询退化、零结果轨迹与坏行隔离。
 - `python3 -m hydrogate stage / publish / restore / verify-receipt / feedback`：直接从终端验证目录发布、回滚与回执防漂移。
+- `python3 -m hydrogate meter-alarm --sluice-id ... [--min-samples N]` / `meter-reset` / `meter-status`：流量计报警隔离、复位冷却与状态查询。
+- `python3 -m hydrogate outage-begin / outage-recover / degraded-snapshots`：查询服务中断/恢复与降级快照核对。
+- `plan-sluices` 增加 `--shift-demand`（当班需水 m3/h），用于标称/实测容量可行性校验。
