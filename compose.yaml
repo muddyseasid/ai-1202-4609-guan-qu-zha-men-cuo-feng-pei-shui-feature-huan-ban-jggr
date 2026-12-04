@@ -1,0 +1,23 @@
+services:
+  hydrogate-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${HYDROGATE_PORT:-18248}:18248"
+    environment:
+      HYDROGATE_DB_PATH: /app/data/hydrogate_ledger.sqlite3
+      HYDROGATE_PORT: "18248"
+      PYTHONPATH: /app/src
+    volumes:
+      - hydrogate_data:/app/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; r = urllib.request.urlopen('http://127.0.0.1:18248/healthz', timeout=2); assert r.status == 200"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+    restart: unless-stopped
+
+volumes:
+  hydrogate_data:

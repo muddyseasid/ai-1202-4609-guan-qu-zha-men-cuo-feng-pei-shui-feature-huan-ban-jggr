@@ -1,0 +1,69 @@
+{
+  "service": "hydrogate",
+  "dirty_batch_id": "hyd-dirty-batch-01",
+  "valid_batch_id": "hyd-valid-batch-01",
+  "normal_query": {
+    "text": "东干夜灌闸 错峰",
+    "at": "2026-12-02T10:00:00Z",
+    "zone": "东干渠"
+  },
+  "dirty_query": {
+    "text": "东干夜灌闸́ 轮灌",
+    "at": "2026-12-02T10:00:00Z",
+    "zone": ""
+  },
+  "zero_query": {
+    "text": "城市地铁盾构泥浆泵站",
+    "at": "2026-12-02T10:00:00Z",
+    "zone": ""
+  },
+  "stage_valid_rows": [
+    {
+      "item_id": "HYD-906",
+      "title": "东干渠错峰节水闸门 三号智能闸",
+      "zone": "东干渠",
+      "code": "EG-03-V2",
+      "tags": [
+        "东干渠错峰节水闸门",
+        "轮灌",
+        "错峰",
+        "智能测流"
+      ],
+      "base_metric": 395.0,
+      "base_score": 0.9,
+      "exposure_pos": 2,
+      "is_new": true,
+      "window_start": "2026-01-01T00:00:00Z",
+      "window_end": "2027-06-01T00:00:00Z"
+    }
+  ],
+  "stage_rows": [
+    {
+      "item_id": "HYD-906",
+      "title": "东干渠错峰节水闸门 三号智能闸",
+      "zone": "东干渠",
+      "code": "EG-03-V2",
+      "tags": [
+        "东干渠错峰节水闸门",
+        "轮灌",
+        "错峰",
+        "智能测流"
+      ],
+      "base_metric": 395.0,
+      "base_score": 0.9,
+      "exposure_pos": 2,
+      "is_new": true,
+      "window_start": "2026-01-01T00:00:00Z",
+      "window_end": "2027-06-01T00:00:00Z"
+    },
+    {
+      "item_id": "HYD-BAD",
+      "title": "负流量坏闸口",
+      "zone": "东干渠",
+      "code": "",
+      "tags": [],
+      "base_metric": -80.0,
+      "base_score": 0.4
+    }
+  ]
+}

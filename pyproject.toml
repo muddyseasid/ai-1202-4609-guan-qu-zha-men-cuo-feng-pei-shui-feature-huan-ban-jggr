@@ -1,0 +1,19 @@
+[build-system]
+requires = []
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hydrogate"
+version = "1.0.0"
+description = "灌区闸门错峰配水特征换版（纯 Python 3.11 标准库在线检索与推荐后端服务）"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+hydrogate = "hydrogate.__main__:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"

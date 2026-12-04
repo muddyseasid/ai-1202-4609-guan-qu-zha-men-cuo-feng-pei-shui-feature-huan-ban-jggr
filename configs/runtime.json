@@ -1,0 +1,68 @@
+{
+  "service": "hydrogate",
+  "title": "灌区闸门错峰配水特征换版",
+  "actor": "灌区水情调度工程师",
+  "mode": "feature_bridge",
+  "http": {
+    "host": "0.0.0.0",
+    "port": 18248,
+    "endpoint": "/api/v1/sluices"
+  },
+  "storage": {
+    "engine": "sqlite3-wal",
+    "env_var": "HYDROGATE_DB_PATH",
+    "default_path": "data/hydrogate_ledger.sqlite3"
+  },
+  "domain_schema": {
+    "zone_field": "canal_branch",
+    "metric_name": "flow_rate_m3h",
+    "metric_unit": "m3/h",
+    "alt_unit": "L/s",
+    "alt_scale": 3.6,
+    "result_field": "sluice_plans"
+  },
+  "modules": [
+    {
+      "id": "M1",
+      "package": "canal_intent",
+      "title": "支渠闸口名称规范",
+      "entry": "lexicon"
+    },
+    {
+      "id": "M2",
+      "package": "sluice_catalog",
+      "title": "闸门台账版本签发",
+      "entry": "stage/publish/restore"
+    },
+    {
+      "id": "M3",
+      "package": "water_right_gate",
+      "title": "水权配额与维修禁启",
+      "entry": "restrictions"
+    },
+    {
+      "id": "M4",
+      "package": "gate_recall",
+      "title": "支渠拓扑与需求召回",
+      "entry": "sluices"
+    },
+    {
+      "id": "M5",
+      "package": "flow_feature_bridge",
+      "title": "流量特征换版与兜底",
+      "entry": "telemetry"
+    },
+    {
+      "id": "M6",
+      "package": "irrigation_scorer",
+      "title": "错峰配水综合打分",
+      "entry": "sluices"
+    },
+    {
+      "id": "M7",
+      "package": "dispatch_voucher",
+      "title": "配水凭据与特征版本锁",
+      "entry": "receipt/feedback"
+    }
+  ]
+}

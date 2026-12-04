@@ -1,0 +1,177 @@
+{
+  "service": "hydrogate",
+  "domain_label": "灌区支渠水情调度",
+  "seeded_at": "2026-12-01T00:00:00Z",
+  "lexicon": [
+    {
+      "rule_id": "H-01",
+      "source": "东干夜灌闸",
+      "canonical": "东干渠错峰节水闸门",
+      "priority": 24,
+      "equiv_group": "sluice-east",
+      "eff_start": "2026-01-01T00:00:00Z",
+      "eff_end": "2027-01-01T00:00:00Z"
+    },
+    {
+      "rule_id": "H-02",
+      "source": "东干夜灌闸",
+      "canonical": "排涝应急溢洪道",
+      "priority": 5,
+      "equiv_group": "sluice-spill",
+      "eff_start": "2026-01-01T00:00:00Z",
+      "eff_end": "2027-01-01T00:00:00Z"
+    },
+    {
+      "rule_id": "H-03",
+      "source": "南支滴灌口",
+      "canonical": "南支渠低压滴灌分水闸",
+      "priority": 18,
+      "equiv_group": "sluice-south",
+      "eff_start": "2026-01-01T00:00:00Z",
+      "eff_end": "2027-01-01T00:00:00Z"
+    }
+  ],
+  "items": [
+    {
+      "item_id": "HYD-901",
+      "title": "东干渠错峰节水闸门 一号分水口",
+      "zone": "东干渠",
+      "code": "EG-01-V2",
+      "tags": [
+        "东干渠错峰节水闸门",
+        "轮灌",
+        "错峰",
+        "夜间"
+      ],
+      "base_metric": 360.0,
+      "base_score": 0.91,
+      "exposure_pos": 1,
+      "is_new": false,
+      "window_start": "2026-01-01T00:00:00Z",
+      "window_end": "2027-06-01T00:00:00Z"
+    },
+    {
+      "item_id": "HYD-902",
+      "title": "东干渠错峰节水闸门 二号分水口",
+      "zone": "东干渠",
+      "code": "EG-02-V1",
+      "tags": [
+        "东干渠错峰节水闸门",
+        "轮灌",
+        "错峰",
+        "重力流"
+      ],
+      "base_metric": 432.0,
+      "base_score": 0.89,
+      "exposure_pos": 2,
+      "is_new": false,
+      "window_start": "2026-01-01T00:00:00Z",
+      "window_end": "2027-06-01T00:00:00Z"
+    },
+    {
+      "item_id": "HYD-903",
+      "title": "南支渠低压滴灌分水闸 示范口",
+      "zone": "南支渠",
+      "code": "SG-03-V2",
+      "tags": [
+        "南支渠低压滴灌分水闸",
+        "滴灌",
+        "轮灌",
+        "错峰"
+      ],
+      "base_metric": 288.0,
+      "base_score": 0.85,
+      "exposure_pos": 3,
+      "is_new": true,
+      "window_start": "2026-01-01T00:00:00Z",
+      "window_end": "2027-06-01T00:00:00Z"
+    },
+    {
+      "item_id": "HYD-904",
+      "title": "东干渠错峰节水闸门 清淤停水闭锁",
+      "zone": "东干渠",
+      "code": "EG-LOCK",
+      "tags": [
+        "东干渠错峰节水闸门",
+        "轮灌",
+        "错峰"
+      ],
+      "base_metric": 400.0,
+      "base_score": 0.96,
+      "exposure_pos": 1,
+      "is_new": false,
+      "window_start": "2026-01-01T00:00:00Z",
+      "window_end": "2027-06-01T00:00:00Z"
+    },
+    {
+      "item_id": "HYD-905",
+      "title": "西支渠高台扬水轮灌闸 补水口",
+      "zone": "西支渠",
+      "code": "WG-05-V1",
+      "tags": [
+        "轮灌",
+        "错峰",
+        "扬水",
+        "补水"
+      ],
+      "base_metric": 310.0,
+      "base_score": 0.82,
+      "exposure_pos": 4,
+      "is_new": false,
+      "window_start": "2026-01-01T00:00:00Z",
+      "window_end": "2027-06-01T00:00:00Z"
+    }
+  ],
+  "restrictions": [
+    {
+      "item_id": "HYD-904",
+      "reason": "CANAL_DREDGING_SHUTOFF",
+      "win_start": "2026-01-01T00:00:00Z",
+      "win_end": "2027-01-01T00:00:00Z",
+      "suspended": true
+    }
+  ],
+  "telemetry": [
+    {
+      "item_id": "HYD-901",
+      "value": 378.0,
+      "unit": "m3/h",
+      "schema_ver": "v2",
+      "sampled_at": "2026-12-01T06:00:00Z",
+      "ingested_at": "2026-12-01T06:05:00Z"
+    },
+    {
+      "item_id": "HYD-902",
+      "value": 125.0,
+      "unit": "L/s",
+      "schema_ver": "v1",
+      "sampled_at": "2026-12-01T07:00:00Z",
+      "ingested_at": "2026-12-01T07:04:00Z"
+    },
+    {
+      "item_id": "HYD-901",
+      "value": 900.0,
+      "unit": "m3/h",
+      "schema_ver": "v2",
+      "sampled_at": "2026-12-02T18:00:00Z",
+      "ingested_at": "2026-12-02T18:02:00Z"
+    }
+  ],
+  "queries": {
+    "normal": {
+      "text": "东干夜灌闸 错峰",
+      "at": "2026-12-02T10:00:00Z",
+      "zone": "东干渠"
+    },
+    "dirty": {
+      "text": "东干夜灌闸́ 轮灌",
+      "at": "2026-12-02T10:00:00Z",
+      "zone": ""
+    },
+    "zero": {
+      "text": "城市地铁盾构泥浆泵站",
+      "at": "2026-12-02T10:00:00Z",
+      "zone": ""
+    }
+  }
+}
